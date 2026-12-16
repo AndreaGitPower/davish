@@ -31,8 +31,30 @@ const demoServers: Server[] = [
     port: 22,
     user: 'dangth',
     auth: 'agent',
-    tag: 'prod',
-    color: '#d6455a',
+    hasPassword: false,
+    hasPassphrase: false,
+    state: 'connected',
+  },
+  {
+    id: 'shop-web',
+    name: 'shop-web',
+    distro: 'debian',
+    host: 'web.shop.example',
+    port: 22,
+    user: 'deploy',
+    auth: 'agent',
+    hasPassword: false,
+    hasPassphrase: false,
+    state: 'connected',
+  },
+  {
+    id: 'shop-db',
+    name: 'shop-db',
+    distro: 'rocky',
+    host: 'db.shop.example',
+    port: 22,
+    user: 'deploy',
+    auth: 'agent',
     hasPassword: false,
     hasPassphrase: false,
     state: 'connected',
@@ -90,6 +112,16 @@ class Servers {
   /** The server's OS; 'unknown' until it has connected. */
   platformOf(id: string): Platform {
     return this.list.find((s) => s.id === id)?.platform ?? 'unknown'
+  }
+
+  /** SSH unless the server was saved as SFTP-only. */
+  protocolOf(id: string): 'ssh' | 'sftp' {
+    return this.list.find((s) => s.id === id)?.protocol === 'sftp' ? 'sftp' : 'ssh'
+  }
+
+  /** True when the server must not run a command. */
+  sftpOnly(id: string): boolean {
+    return this.protocolOf(id) === 'sftp'
   }
 
   /** What the app opened with, once init has read the setting. */

@@ -4,6 +4,12 @@
 
 Mọi app trong Davish, làm được gì và chạy gì trên server. Ảnh chụp dùng dữ liệu mẫu của bản xem trước trên trình duyệt.
 
+## Chỉ SFTP
+
+Server có thể lưu ở dạng **Chỉ SFTP** thay vì đăng nhập SSH đầy đủ. Davish vẫn kết nối qua SSH, kiểm tra host key và đăng nhập như thường, rồi chỉ mở subsystem SFTP. Nó không mở shell và không chạy lệnh nào trên server đó, đúng với tài khoản hosting dùng `ForceCommand internal-sftp`.
+
+Mở server này là vào Files. Tải lên, tải xuống, đổi tên, xóa file hoặc thư mục trống, Editor và trình xem ảnh đều đi qua SFTP. Thư mục còn nội dung không bị xóa, vì làm vậy phải đi qua các tên có thể bị đổi thành link. Terminal, dịch vụ, Docker và các app khác không được mở (Launchpad hiện chúng mờ), và các thao tác trong Files cần lệnh cũng vậy: tìm cả cây thư mục, nén, và mọi việc dùng sudo. Server lưu từ trước, và server nhập từ PuTTY, Tabby hoặc `~/.ssh/config`, vẫn là SSH đầy đủ.
+
 ## Terminal
 
 xterm.js nhiều tab, copy/paste, vẽ bằng GPU, và prompt powerline tùy chọn được nạp vào bash lúc đăng nhập, không ghi gì lên server.
@@ -93,6 +99,8 @@ Trên server Windows (OpenSSH, Windows PowerShell 5.1, không cài thêm gì) Mo
 ## Tất cả server
 
 Mọi server trong một cửa sổ, mở từ menu server, Launchpad hoặc Spotlight: đã kết nối chưa, CPU, RAM, ổ `/`, load, thời gian chạy và mạng, kèm số cảnh báo (service lỗi, container khởi động lại liên tục, ổ đầy…) và cảnh báo mới nhất. Kết nối hoặc chuyển sang server ngay trên thẻ của nó. Số liệu chỉ được thu khi cửa sổ đang mở, qua cùng phiên mà Monitor dùng. **Kết nối tất cả** nối các server đang hiện mà chưa kết nối, bốn cái một lúc, có nút Dừng, và không tự chạy khi mở app. Host key mới, lệnh proxy cần xác nhận hay mật khẩu chưa lưu không bật hộp thoại dồn dập; các server đó được liệt kê khi chạy xong, mỗi cái có nút riêng.
+
+**Thông tin đăng nhập đã lưu.** Trong form server, tích **Lưu thông tin đăng nhập này cho server khác** thì user, cách đăng nhập, đường dẫn khóa và mật khẩu hoặc passphrase được giữ cho server sau: chọn nó ở **Thông tin đăng nhập đã lưu** là các ô được điền sẵn, bí mật được chép sang server đó khi bạn lưu. Bí mật nằm trong keychain hệ thống, được khóa app bọc. Mỗi server giữ bản riêng: sửa hay xóa thông tin đăng nhập đã lưu (Cài đặt → Bảo mật) không đổi server nào.
 
 Nút **Bản đồ** trên thẻ server đã kết nối cho thấy request nào tới chương trình nào: mỗi site nginx là một chuỗi `tên miền → nginx :443 → :3000 → container (stack)`, site tĩnh kèm thư mục, và các cổng mở ra ngoài mà không site nào proxy tới. Cổng database mở ra Internet, upstream không ai nghe và chứng chỉ hết hạn trong 14 ngày được đưa lên đầu, mỗi cái có nút mở đúng app để sửa; mỗi mắt xích bấm được để mở app của nó (Nginx, Trình duyệt, Docker tại container đó). Bên dưới là những gì đang chạy (stack compose và chương trình đang nghe) và các ổ đĩa. Bản đồ chỉ đọc những gì Nginx, Cổng, Docker và Ổ đĩa vốn đã đọc. Cửa sổ có ô lọc theo tên, host, nhãn hoặc nhóm, và từ 4 server trở lên còn xếp server có cảnh báo lên trước được. Dạng **Danh sách** hiện mỗi server một dòng gọn (số liệu, cảnh báo, bản đồ, kết nối hoặc ngắt kết nối, sửa), và cửa sổ tự thêm, nhập, sửa, ngắt kết nối server. `⌘O` (Ctrl+O) mở nó từ bất cứ đâu.
 
@@ -207,6 +215,8 @@ Tài khoản ở đầu sidebar cho biết server làm việc với git dưới 
   <td><img src="assets/screenshots/git.jpg" alt="Biểu đồ commit của mọi nhánh"></td>
   <td><img src="assets/screenshots/git-changes.jpg" alt="File thay đổi và diff"></td>
 </tr></table>
+
+**Tự deploy khi push từ GitHub Actions.** Trong hộp Deploy, **Khi push…** thiết lập để GitHub Actions chạy đúng các bước đó mỗi lần push lên một nhánh: Davish tạo khóa trong bộ nhớ, hiện đúng lệnh thêm khóa vào `authorized_keys` của user deploy (giới hạn bằng `restrict`, gắn tên repository), hiện năm secret để dán vào repository một lần (private key không bao giờ ghi ra đĩa và mất khi đóng hộp thoại), và ghi `.github/workflows/deploy.yml` vào repository (hỏi trước khi thay file đã có). Workflow chỉ dùng `ssh`, kiểm host key mà Davish đã ghim, không chạy action của bên thứ ba. Bước có `sudo` được cảnh báo, vì trên Actions không ai gõ mật khẩu được. **Ngừng deploy từ Actions** liệt kê đúng các dòng `authorized_keys` Davish đã thêm cho repository và chỉ gỡ những dòng đó.
 
 ## Cổng và tunnel
 

@@ -17,11 +17,13 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
 
 	"davish/internal/apperr"
+	"davish/internal/profile"
 )
 
 // AuthMethod is how the app authenticates to a server.
@@ -32,6 +34,20 @@ const (
 	AuthAgent    AuthMethod = "agent"
 	AuthKey      AuthMethod = "key"
 	AuthPassword AuthMethod = "password"
+)
+
+// Protocol is how Davish uses the SSH connection. Empty and "ssh" are a
+// full login: a shell and every app. "sftp" opens only the SFTP subsystem
+// and never a shell, for accounts that allow nothing else (ForceCommand
+// internal-sftp). Servers saved before this field existed have it empty,
+// which is a full login.
+type Protocol string
+
+const (
+	// ProtocolSSH is a full login: a shell and every app. Empty means the same.
+	ProtocolSSH Protocol = "ssh"
+	// ProtocolSFTP opens only the SFTP subsystem and never a shell.
+	ProtocolSFTP Protocol = "sftp"
 )
 
 // Server is one saved server. It never holds a secret: passwords and key
@@ -82,7 +98,13 @@ type Server struct {
 	// (ADR 0041). Servers saved before they existed have neither.
 	UpdatedAt string `json:"updatedAt,omitempty"`
 	Version   int    `json:"version,omitempty"`
+	// Protocol is SSH (empty or "ssh") or SFTP-only ("sftp"). Empty is the
+	// full login every server had before the field existed.
+	Protocol Protocol `json:"protocol,omitempty"`
 }
+
+// SFTPOnly reports whether Davish must not run a command on this server.
+func (s Server) SFTPOnly() bool { return s.Protocol == ProtocolSFTP }
 
 // file is the on-disk layout of servers.json. Slice order is display order.
 type file struct {
@@ -108,20 +130,28 @@ type Store struct {
 
 	// mu serializes read-modify-write cycles on servers.json.
 	mu sync.Mutex
+	// changed is told after every write of servers.json (sync, S6).
+	changed atomic.Pointer[func()]
 }
+
+// OnChange calls f after every successful write of servers.json. f runs
+// with the store's lock held, so it must return at once and never call the
+// store; sync's engine only signals a channel.
+func (s *Store) OnChange(f func()) { s.changed.Store(&f) }
 
 // New returns a Store keeping its files in dir and secrets in secrets.
 func New(dir string, secrets *Secrets) *Store {
 	return &Store{dir: dir, secrets: secrets}
 }
 
-// DefaultDir is os.UserConfigDir()/davish.
+// DefaultDir is os.UserConfigDir()/davish, or davish-<profile> under
+// DAVISH_PROFILE (internal/profile).
 func DefaultDir() (string, error) {
 	base, err := os.UserConfigDir()
 	if err != nil {
 		return "", fmt.Errorf("locate config dir: %w", err)
 	}
-	return filepath.Join(base, "davish"), nil
+	return filepath.Join(base, profile.Suffix("davish")), nil
 }
 
 // Servers returns all saved servers in display order.
@@ -303,6 +333,17 @@ func (s *Store) ForgetSecrets(ctx context.Context) error {
 			errs = append(errs, err)
 		}
 	}
+	// The saved credentials' secrets too (ADR 0045): a reset leaves no
+	// secret sealed with the forgotten lock.
+	creds, err := s.CredentialSecretIDs(ctx)
+	if err != nil {
+		errs = append(errs, err)
+	}
+	for _, id := range creds {
+		if err := s.secrets.Forget(id); err != nil {
+			errs = append(errs, err)
+		}
+	}
 	if len(errs) > 0 {
 		return errors.Join(errs...)
 	}
@@ -368,7 +409,13 @@ func (s *Store) write(f file) error {
 	if err != nil {
 		return fmt.Errorf("encode %s: %w", serversFile, err)
 	}
-	return writeAtomic(s.dir, serversFile, data)
+	if err := writeAtomic(s.dir, serversFile, data); err != nil {
+		return err
+	}
+	if f := s.changed.Load(); f != nil {
+		(*f)()
+	}
+	return nil
 }
 
 // writeAtomic replaces dir/name: a crash leaves either the old or the new
@@ -408,6 +455,12 @@ func normalize(srv Server) Server {
 	srv.JumpID = strings.TrimSpace(srv.JumpID)
 	srv.ProxyCommand = strings.TrimSpace(srv.ProxyCommand)
 	srv.ControlPath = strings.TrimSpace(srv.ControlPath)
+	srv.Protocol = Protocol(strings.ToLower(strings.TrimSpace(string(srv.Protocol))))
+	// "ssh" is the default. Leaving it empty keeps a server saved before
+	// the field existed identical on disk, and a re-save of one does too.
+	if srv.Protocol == ProtocolSSH {
+		srv.Protocol = ""
+	}
 	srv.Tag = strings.Join(strings.Fields(srv.Tag), " ")
 	srv.Group = strings.Join(strings.Fields(srv.Group), " ")
 	if srv.Port == 0 {
@@ -483,6 +536,8 @@ func validate(srv Server) error {
 		return invalid("control socket path must be absolute or start with ~/")
 	case len(srv.ControlPath) > 1024:
 		return invalid("control socket path is too long")
+	case srv.Protocol != "" && srv.Protocol != ProtocolSFTP:
+		return invalid("unknown connection type")
 	}
 	return nil
 }

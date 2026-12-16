@@ -3,6 +3,14 @@ import * as App from '../../../wailsjs/go/app/App'
 import type { app } from '../../../wailsjs/go/models'
 
 export type AuthMethod = 'agent' | 'key' | 'password'
+
+/** How Davish uses the connection. Missing and "ssh" are a full login. */
+export type ServerProtocol = 'ssh' | 'sftp'
+
+/** What a saved server says, with the empty default read as SSH. */
+export function serverProtocol(v: string | undefined): ServerProtocol {
+  return v === 'sftp' ? 'sftp' : 'ssh'
+}
 export type ConnState = 'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'failed'
 
 /** The operating system of a server; 'unknown' until it has answered. */
@@ -28,6 +36,8 @@ export interface ServerInfo {
   controlPath?: string
   /** Logo key of the system it runs, found when it connects (internal/platform/distro.go). */
   distro?: string
+  /** "sftp" opens only Files. Missing or "ssh" is a full login. */
+  protocol?: ServerProtocol
   hasPassword: boolean
   hasPassphrase: boolean
   state: ConnState
@@ -48,12 +58,21 @@ export interface ServerDraft {
   jumpID: string
   proxyCommand: string
   controlPath: string
+  /** "ssh" or "sftp". The backend stores "ssh" as empty. */
+  protocol: ServerProtocol
   password: string
   passphrase: string
+  /** The saved login picked in the form (ADR 0045); its secret is copied on save. */
+  credentialID?: string
 }
 
 function info(v: app.ServerView): ServerInfo {
-  return { ...v, auth: v.auth as AuthMethod, state: v.state as ConnState }
+  return {
+    ...v,
+    auth: v.auth as AuthMethod,
+    state: v.state as ConnState,
+    protocol: serverProtocol(v.protocol),
+  }
 }
 
 export async function listServers(): Promise<ServerInfo[]> {
@@ -73,6 +92,8 @@ export interface ConfigHost {
   identityFile?: string
   proxyJump?: string
   proxyCommand?: string
+  /** Found only in ~/.ssh/known_hosts: a name ssh has connected to (#283). */
+  knownHosts?: boolean
   exists: boolean
 }
 

@@ -4,6 +4,12 @@
 
 Every app in Davish, what it does and what it runs on the server. The interface is in English, Vietnamese, Simplified Chinese, Spanish, German, Korean or French; screenshots show demo data from the browser preview, and some are still of the Vietnamese interface.
 
+## SFTP-only
+
+A server can be saved as **SFTP only** instead of a full SSH login. Davish still connects over SSH, checks the host key and signs in the same way, then opens only the SFTP subsystem. It never starts a shell and never runs a command on that server, which is what a hosting account with `ForceCommand internal-sftp` allows.
+
+Opening it lands in Files. Upload, download, rename, delete of a file or an empty folder, and the Editor and Viewer all go through SFTP. A folder that still has something in it is not deleted: that would walk names that could be swapped for links. Terminal, services, Docker and the other apps are not offered (Launchpad shows them greyed out), and so are the Files actions that need a command: search across the tree, compress, and anything with sudo. A server saved before this choice existed, and anything imported from PuTTY, Tabby or `~/.ssh/config`, stays a full SSH login.
+
 ## Terminal
 
 xterm.js with tabs, copy/paste, GPU rendering, and an optional powerline prompt injected into bash at login, with nothing written on the server.
@@ -93,6 +99,8 @@ On a Windows server (OpenSSH, Windows PowerShell 5.1, nothing installed) Monitor
 ## All servers
 
 Every server in one window, from the server menu, Launchpad or Spotlight: connected or not, CPU, memory, the `/` disk, load, uptime and network, with its alerts (a failed service, a restart loop, a full disk…) counted and the latest one shown. Connect a server or switch to it from its card, or **Connect all** the servers shown that are down: four at a time, with a Stop, and nothing on its own at launch. A new host key, a proxy command to confirm or a password that is not saved never pops up one dialog after another; those servers are listed when the run ends, each with its button. Readings are collected only while the window is open, over the same session Monitor uses.
+
+**Saved logins.** In the server form, tick **Keep this login for other servers** and the user, login method, key path and password or passphrase are kept for the next server: pick it under **Saved login** and they are filled in, the secret copied to that server when you save. Secrets stay in the system keychain, sealed by the app lock. A server keeps its own copy: changing or removing a saved login (Settings → Security) changes no server.
 
 **Map** on a connected server's card shows which requests reach which program: each nginx site as a chain `domain → nginx :443 → :3000 → container (stack)`, static sites with their folder, and ports open to the outside that no site proxies to. A database port open to the Internet, an upstream nobody listens on and a certificate expiring within 14 days are flagged at the top, each with a button to the app that fixes it; every link opens its app (Nginx, the Browser, Docker at that container). Below, what runs (compose stacks and listening programs) and the disks. It only reads what Nginx, Ports, Docker and Disk already read. The window filters by name, host, tag or group, and with four servers or more it can put servers with alerts first. **List** shows every server as one compact row (readings, alerts, map, connect or disconnect, edit), and the window adds, imports, edits and disconnects servers itself. `⌘O` (Ctrl+O) opens it from anywhere.
 
@@ -209,6 +217,8 @@ The account at the top of the sidebar shows who the server works as for git: the
   <td><img src="assets/screenshots/en/git.jpg" alt="The commit graph of every branch"></td>
   <td><img src="assets/screenshots/git-changes.jpg" alt="Changed files and a diff"></td>
 </tr></table>
+
+**Deploy on push from GitHub Actions.** In the Deploy dialog, **On push…** sets up the same steps to run from GitHub Actions on every push to a branch: Davish makes a key in memory, shows the exact command that adds it to the deploy user's `authorized_keys` (limited with `restrict`, marked with the repository's name), shows the five secrets to paste into the repository once (the private key is never written to disk and is gone when the dialog closes), and writes `.github/workflows/deploy.yml` into the repository (asking before replacing one). The workflow uses `ssh` only, checks the host key Davish pinned, and runs no third-party action. A step with `sudo` is flagged, since nobody can type a password on Actions. **Stop deploying from Actions** lists the exact `authorized_keys` lines Davish added for the repository and removes only those.
 
 ## Ports & tunnels
 

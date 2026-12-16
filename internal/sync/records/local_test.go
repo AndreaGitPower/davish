@@ -21,7 +21,7 @@ import (
 var serverFields = map[string]bool{
 	"ID": true, "Name": true, "Host": true, "Port": true, "User": true, "Auth": true,
 	"KeyPath": true, "Color": true, "Tag": true, "Group": true, "JumpID": true,
-	"ProxyCommand": true,
+	"ProxyCommand": true, "Protocol": true,
 	// UpdatedAt travels outside the data, as the item's stamp; Version is
 	// the server's to assign.
 	"UpdatedAt": false, "Version": false,
@@ -153,7 +153,7 @@ var settingsFields = map[string]bool{
 	"editorWrap": true, "editorWhitespace": true, "editorLineNumbers": true, "editorIndent": true,
 	"editorFontSize": true, "editorBackup": true,
 	// Guards of the app: a record must not be able to switch them off.
-	"lockAfter": false, "sudoForgetAfter": false, "sudoPrompt": false, "autoUpdate": false, "gitAvatars": false,
+	"lockAfter": false, "sudoForgetAfter": false, "sudoPrompt": false, "autoUpdate": false, "gitAvatars": false, "accountOff": false,
 	// Follow this machine's hardware or start-up.
 	"terminalGpu": false, "startup": false, "reduceGlass": false, "reduceMotion": false,
 	"perfPreset": false, "perfLater": false, "perfBlur": false, "perfShadow": false, "perfOpaque": false,

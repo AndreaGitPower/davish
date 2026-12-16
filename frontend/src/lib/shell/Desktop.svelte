@@ -81,6 +81,7 @@
     const root = document.documentElement.style
     root.setProperty('--dock-clear-top', `${pos === 'top' ? top : 0}px`)
     root.setProperty('--dock-clear-right', `${pos === 'right' ? side : 0}px`)
+    wm.screen = full
     wm.area = {
       x: pos === 'left' ? side : 0,
       y: full.y + top,
@@ -95,8 +96,10 @@
 
   const dockTiles = $derived([
     { id: 'launchpad' as const, label: t.launchpad.label },
-    ...dockItems(availableOn(apps, servers.platformOf(serverID)), dockPins.ids, (id) =>
-      wm.isOpen(id, serverID),
+    ...dockItems(
+      availableOn(apps, servers.platformOf(serverID), servers.protocolOf(serverID)),
+      dockPins.ids,
+      (id) => wm.isOpen(id, serverID),
     ),
   ])
 
@@ -166,6 +169,16 @@
     return transfers.init(notify, notify)
   })
 
+  // Sync starts after the unlock, never at start: an unfinished davish.app
+  // link says so, then the engine runs if this computer can sync. It loads
+  // apart from the first bundle.
+  let linkChecked = false
+  $effect(() => {
+    if (linkChecked || isDemo || appLock.state.locked) return
+    linkChecked = true
+    setTimeout(() => void import('./linkResume').then((m) => m.startSync()), 2000)
+  })
+
   $effect(() => audit.init())
   $effect(() => updates.init())
 
@@ -201,7 +214,9 @@
 
   // Each server reopens the windows it had (.claude/docs/ARCHITECTURE.md §5.1).
   wm.keepInLayout((appId) => getApp(appId)?.layout !== false)
-  wm.allowApp((appId, id) => isAvailable(getApp(appId), servers.platformOf(id)))
+  wm.allowApp((appId, id) =>
+    isAvailable(getApp(appId), servers.platformOf(id), servers.protocolOf(id)),
+  )
   function openOptions(appId: string) {
     const app = getApp(appId)
     return app && { title: app.label, size: app.size }
@@ -213,13 +228,20 @@
    * preview, Files, like the mockup).
    */
   function showWorkspace(id: string) {
+    const allowed = (appId: string) =>
+      isAvailable(getApp(appId), servers.platformOf(id), servers.protocolOf(id))
     if (wm.hasLayout(id)) {
-      wm.restoreLayout(id, (appId) =>
-        isAvailable(getApp(appId), servers.platformOf(id)) ? openOptions(appId) : undefined,
-      )
+      wm.restoreLayout(id, (appId) => (allowed(appId) ? openOptions(appId) : undefined))
+      // A layout of only shell apps leaves an SFTP-only server with nothing
+      // open. Files is where that server starts.
+      if (servers.sftpOnly(id) && wm.visible(id).length === 0) openFiles(id)
       return
     }
     if (wm.visible(id).length > 0) return
+    if (servers.sftpOnly(id)) {
+      openFiles(id)
+      return
+    }
     const start = hasRuntime
       ? ([['terminal', { x: 120, y: 120 }]] as const)
       : ([
@@ -230,6 +252,11 @@
       const app = getApp(appId)
       if (app) wm.open(app.id, id, { title: app.label, size: app.size, at })
     }
+  }
+
+  function openFiles(id: string) {
+    const app = getApp('files')
+    if (app) wm.open(app.id, id, { title: app.label, size: app.size, at: { x: 120, y: 120 } })
   }
 
   // Once servers are known, and on every switch (including to a server just
@@ -323,6 +350,7 @@
   <Launchpad
     open={ui.launchpad}
     platform={servers.platformOf(serverID)}
+    protocol={servers.protocolOf(serverID)}
     onclose={() => (ui.launchpad = false)}
     onlaunch={launch}
   />
