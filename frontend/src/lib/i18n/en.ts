@@ -1850,6 +1850,8 @@ const en = {
       switch: 'Switch to it',
       here: 'This server',
       sftpOnly: 'SFTP',
+      rdp: 'RDP',
+      openRDP: 'Open',
       hint: 'Readings are collected only while this window is open. Alerts come from the notifications.',
     },
     map: {
@@ -2049,6 +2051,13 @@ const en = {
     protocolSSHHint: 'Terminal, services, Docker and the other apps.',
     protocolSFTP: 'SFTP only',
     protocolSFTPHint: 'Files only, with no shell. For accounts that allow only SFTP.',
+    protocolRDP: 'RDP',
+    protocolRDPHint: 'Opens Remote Desktop on this computer. Davish does not open a shell.',
+    domain: 'Domain',
+    domainHint: 'Optional. Not the password.',
+    passwordWindows: 'On Windows it is also kept in Credential Manager, outside Davish’s lock.',
+    passwordLinux:
+      'On Linux, save a password. FreeRDP cannot ask for one here. The first certificate is remembered; a different one later is refused.',
     name: 'Display name',
     namePlaceholder: 'e.g. my-vps',
     host: 'Host',
@@ -2118,6 +2127,15 @@ const en = {
     reconnect: 'Reconnect',
     details: 'Details',
   },
+  loginCheck: {
+    title: 'Finish signing in',
+    body: (name: string, host: string) =>
+      `${name} (${host}) asks you to finish signing in before it lets Davish in. Open the link, sign in, and Davish connects on its own. It waits up to 5 minutes.`,
+    hint: 'The link comes from the server. Check where it goes before you sign in.',
+    waiting: 'Waiting for you to finish signing in in the browser…',
+    open: 'Open link',
+    cancel: 'Cancel',
+  },
   hostKey: {
     title: 'Confirm a new server',
     body: (host: string) =>
@@ -2179,7 +2197,12 @@ const en = {
     label: 'Dock',
     open: 'Open',
     show: 'Show',
-    keep: 'Keep in Dock',
+    keepAll: 'Keep in Dock on all servers',
+    keepOnlyOn: (server: string) => `Keep in Dock only on ${server}`,
+    keepOn: (server: string) => `Keep in Dock on ${server}`,
+    removeAll: 'Remove from Dock on all servers',
+    removeOnlyFrom: (server: string) => `Remove from Dock only on ${server}`,
+    remove: 'Remove from Dock',
     close: 'Close',
   },
   launchpad: {
@@ -2188,8 +2211,10 @@ const en = {
     none: 'No apps match.',
     pin: (app: string) => `Pin ${app} to the Dock`,
     unpin: (app: string) => `Remove ${app} from the Dock`,
+    unpinHere: (app: string, server: string) => `Remove ${app} from the Dock on ${server}`,
     unavailable: (os: string) => `Not available on ${os} servers yet`,
     unavailableSFTP: 'SFTP only: this app needs a shell',
+    unavailableRDP: 'Remote Desktop opens outside Davish',
     hint: '←→↑↓ select · Enter open · Esc close',
     all: 'All',
     recent: 'Recent',
@@ -2203,7 +2228,8 @@ const en = {
       system: 'System',
     },
     resetDock: 'Restore the default Dock',
-    resetConfirm: 'Click again to restore',
+    resetAll: 'On all servers',
+    resetOn: (server: string) => `Only on ${server}`,
   },
   deploys: {
     doneTitle: (repo: string, server: string) => `Deployed ${repo} on ${server}`,
@@ -2577,7 +2603,7 @@ const en = {
     title: 'davish.app account',
     beta: 'Beta',
     intro:
-      'Link this computer to your davish.app account. Syncing servers, settings and saved commands, end-to-end encrypted, comes in later steps of the beta. Without an account Davish works as before and nothing leaves this computer.',
+      'Link this computer to your davish.app account to sync servers, settings and saved commands, encrypted end to end. Without an account Davish works as before and nothing leaves this computer.',
     signIn: 'Sign in',
     create: 'Create account',
     waiting: 'Confirm this code on davish.app',
@@ -3014,6 +3040,9 @@ const en = {
     gpu: 'GPU acceleration',
     gpuHint:
       'Draws with WebGL, faster on large output. The terminal background turns solid instead of frosted glass.',
+    rightClickActs: 'Right-click copies or pastes',
+    rightClickActsHint:
+      'A right click copies the selection, or pastes when nothing is selected, instead of opening the menu. Hold Ctrl or Alt for the menu.',
     termSolid: 'Solid background',
     termSolidHint:
       'Draws the terminal on a solid color instead of frosted glass. Always on with GPU acceleration, Performance → Solid fills or a color scheme other than Davish.',
@@ -3063,9 +3092,9 @@ const en = {
     gitAvatars: 'Git author pictures',
     gitAvatarsHint:
       'Loads the pictures of commit authors and of your GitHub account from GitHub and Gravatar, which then see the GitHub login or a hash of the email. Off, Git shows initials and Davish does not contact them.',
-    accountFeatures: 'davish.app account',
+    accountFeatures: 'Sync between computers',
     accountFeaturesHint:
-      'Sign-in, sync and anything else that talks to davish.app. Off, Settings shows no Account card and Davish does not contact davish.app; a sign-in already made stays in the keychain until you turn this on again or sign out.',
+      'Servers, settings and saved commands, encrypted end to end. Off, Davish does not contact davish.app.',
     lockAfters: { 0: 'Never', 5: '5 min', 15: '15 min', 30: '30 min', 60: '1 hour' },
     sudoPrompt: 'Type sudo passwords in Davish',
     sudoPromptHint:
@@ -4377,10 +4406,16 @@ const en = {
     SFTP_ONLY: 'SFTP only: Davish does not run commands on this server.',
     SFTP_DIR_NONEMPTY:
       'SFTP only: a folder that still has something in it cannot be deleted. Delete what is inside first.',
+    RDP_UNSUPPORTED: 'This computer cannot open Remote Desktop yet.',
+    RDP_CLIENT_MISSING: 'Remote Desktop Connection (mstsc) or FreeRDP (xfreerdp) was not found.',
+    RDP_PASSWORD_NEEDED:
+      'On Linux, save a password for this server. FreeRDP would otherwise wait for an answer Davish cannot give.',
     CONN_AGENT_SIGN_TIMEOUT:
       'The SSH agent did not sign the login in time. If it asks you to confirm using the key (Bitwarden shows "Confirm SSH key usage"), find its window, approve it and connect again.',
     CONN_AGENT_SIGN_FAILED:
       "The SSH agent did not sign the login: it refused, or it closed the connection while waiting for you to confirm the key. Look for its confirmation prompt (if none appears, the agent may not recognise Davish), check the agent's own log, then connect again.",
+    CONN_LOGIN_CHECK_TIMEOUT:
+      'The server asked you to finish signing in at a link, and the sign-in did not finish within 5 minutes. Connect again and complete it in the browser.',
     CONN_PROXY_UNCONFIRMED: 'The proxy command has not been confirmed yet.',
     TERM_CLOSED: 'The terminal session is closed.',
     FS_PERMISSION_DENIED: 'Permission denied.',

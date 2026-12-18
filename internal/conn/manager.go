@@ -183,6 +183,9 @@ func NewManager(servers ServerSource, secrets SecretSource, hostKeys *HostKeys, 
 // The connection's lifetime hangs off the manager, not ctx: it must outlive
 // the call that opened it.
 func (m *Manager) Connect(ctx context.Context, id string) error { //nolint:contextcheck // see above
+	if srv, err := m.servers.Server(ctx, id); err == nil && srv.RDP() {
+		return apperr.New(apperr.InvalidInput, "an RDP server opens in Remote Desktop, not over SSH")
+	}
 	m.mu.Lock()
 	if l, ok := m.conns[id]; ok && l.state != StateFailed {
 		m.mu.Unlock()
@@ -894,6 +897,7 @@ func (m *Manager) dialVia(ctx context.Context, target, id string, depth int) (*s
 		HostKeyCallback:   check,
 		HostKeyAlgorithms: algos,
 		Timeout:           m.opts.DialTimeout,
+		BannerCallback:    m.loginBanner(target, addr, watch),
 	}
 
 	var jump *ssh.Client
@@ -987,6 +991,10 @@ func (m *Manager) dialVia(ctx context.Context, target, id string, depth int) (*s
 			// Disconnected or shut down: not the agent's or the server's fault.
 			return nil, apperr.Wrap(apperr.ConnNotConnected, "connecting was canceled", ctx.Err())
 		}
+		if watch.loginCheckExpired() {
+			m.log.Warn("the sign-in the server asked for did not finish in time", "server", target, "host", addr, "waited", loginCheckWait.String())
+			return nil, apperr.New(apperr.ConnLoginCheckTimeout, "the sign-in the server asked for did not finish in time")
+		}
 		if watch.timedOut() {
 			m.log.Warn("ssh agent did not sign in time", "server", target, "waited", signMax.String())
 			return nil, apperr.New(apperr.ConnAgentSignTimeout, "the SSH agent did not sign the login in time")
@@ -1015,6 +1023,31 @@ func (m *Manager) dialVia(ctx context.Context, target, id string, depth int) (*s
 		}()
 	}
 	return client, nil
+}
+
+// loginCheckWait is how long a login waits once the server has sent a
+// sign-in link: time to switch to the browser, sign in and approve.
+var loginCheckWait = 5 * time.Minute
+
+// loginBanner handles a banner the server sends during login. One with an
+// https link is a sign-in the server waits for (Tailscale SSH in check
+// mode, #432): the UI is told so it can show the link, and the handshake
+// waits for the person instead of closing after the base budget. Any other
+// banner (a legal notice) is ignored, as before. The link is not logged: it
+// can carry a one-time sign-in token.
+func (m *Manager) loginBanner(target, addr string, watch *signWatch) ssh.BannerCallback {
+	return func(msg string) error {
+		link := loginLink(msg)
+		if link == "" {
+			return nil
+		}
+		watch.holdFor(loginCheckWait)
+		m.log.Info("the server sent a sign-in link during login; waiting for the person", "server", target, "host", addr)
+		m.emit.Emit(events.ConnLoginCheck, LoginCheck{
+			ServerID: target, Host: addr, Message: cleanBanner(msg), URL: link,
+		})
+		return nil
+	}
 }
 
 func (m *Manager) handshakeError(id, addr string, res *hostKeyResult, err error) error {

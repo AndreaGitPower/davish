@@ -1843,6 +1843,8 @@ const vi = {
       switch: 'Chuyển sang',
       here: 'Server đang xem',
       sftpOnly: 'SFTP',
+      rdp: 'RDP',
+      openRDP: 'Mở',
       hint: 'Số liệu chỉ được thu khi cửa sổ này mở. Cảnh báo lấy từ thông báo.',
     },
     map: {
@@ -2042,6 +2044,14 @@ const vi = {
     protocolSSHHint: 'Terminal, dịch vụ, Docker và các app khác.',
     protocolSFTP: 'Chỉ SFTP',
     protocolSFTPHint: 'Chỉ Files, không mở shell. Dành cho tài khoản chỉ cho phép SFTP.',
+    protocolRDP: 'RDP',
+    protocolRDPHint: 'Mở Remote Desktop của máy này. Davish không mở shell.',
+    domain: 'Miền',
+    domainHint: 'Không bắt buộc. Không phải mật khẩu.',
+    passwordWindows:
+      'Trên Windows mật khẩu còn nằm trong Credential Manager, ngoài khóa của Davish.',
+    passwordLinux:
+      'Trên Linux cần lưu mật khẩu. FreeRDP không hỏi được ở đây. Chứng chỉ đầu tiên được nhớ; chứng chỉ khác sau đó bị từ chối.',
     name: 'Tên hiển thị',
     namePlaceholder: 'ví dụ: dangth-vps',
     host: 'Host',
@@ -2110,6 +2120,15 @@ const vi = {
     reconnect: 'Kết nối lại',
     details: 'Chi tiết',
   },
+  loginCheck: {
+    title: 'Hoàn tất đăng nhập',
+    body: (name: string, host: string) =>
+      `${name} (${host}) yêu cầu bạn hoàn tất đăng nhập rồi mới cho Davish vào. Mở link, đăng nhập, Davish sẽ tự kết nối. Davish chờ tối đa 5 phút.`,
+    hint: 'Link này do server gửi. Hãy xem nó dẫn tới đâu trước khi đăng nhập.',
+    waiting: 'Đang chờ bạn đăng nhập xong trên trình duyệt…',
+    open: 'Mở link',
+    cancel: 'Hủy',
+  },
   hostKey: {
     title: 'Xác nhận server lần đầu',
     body: (host: string) =>
@@ -2169,7 +2188,12 @@ const vi = {
     label: 'Dock',
     open: 'Mở',
     show: 'Hiện',
-    keep: 'Giữ trên Dock',
+    keepAll: 'Giữ trên Dock ở mọi server',
+    keepOnlyOn: (server: string) => `Chỉ giữ trên Dock ở ${server}`,
+    keepOn: (server: string) => `Giữ trên Dock ở ${server}`,
+    removeAll: 'Bỏ khỏi Dock ở mọi server',
+    removeOnlyFrom: (server: string) => `Chỉ bỏ khỏi Dock ở ${server}`,
+    remove: 'Bỏ khỏi Dock',
     close: 'Đóng',
   },
   launchpad: {
@@ -2178,8 +2202,10 @@ const vi = {
     none: 'Không có app nào khớp.',
     pin: (app: string) => `Ghim ${app} vào Dock`,
     unpin: (app: string) => `Bỏ ${app} khỏi Dock`,
+    unpinHere: (app: string, server: string) => `Bỏ ${app} khỏi Dock ở ${server}`,
     unavailable: (os: string) => `Chưa hỗ trợ cho server ${os}`,
     unavailableSFTP: 'Chỉ SFTP: app này cần shell',
+    unavailableRDP: 'Remote Desktop mở bên ngoài Davish',
     hint: '←→↑↓ chọn · Enter mở · Esc đóng',
     all: 'Tất cả',
     recent: 'Gần đây',
@@ -2193,7 +2219,8 @@ const vi = {
       system: 'Hệ thống',
     },
     resetDock: 'Khôi phục Dock mặc định',
-    resetConfirm: 'Bấm lần nữa để khôi phục',
+    resetAll: 'Ở mọi server',
+    resetOn: (server: string) => `Chỉ ở ${server}`,
   },
   deploys: {
     doneTitle: (repo: string, server: string) => `Đã deploy ${repo} trên ${server}`,
@@ -2559,7 +2586,7 @@ const vi = {
     title: 'Tài khoản davish.app',
     beta: 'Beta',
     intro:
-      'Liên kết máy này với tài khoản davish.app. Đồng bộ server, cài đặt và lệnh đã lưu (mã hóa đầu-cuối) sẽ có ở các bước sau của bản beta. Không đăng nhập thì Davish vẫn dùng như cũ, không gì rời khỏi máy.',
+      'Liên kết máy này với tài khoản davish.app để đồng bộ server, cài đặt và lệnh đã lưu, mã hóa đầu cuối. Không đăng nhập thì Davish vẫn dùng như cũ, không gì rời khỏi máy.',
     signIn: 'Đăng nhập',
     create: 'Tạo tài khoản',
     waiting: 'Xác nhận mã này trên davish.app',
@@ -2992,6 +3019,9 @@ const vi = {
     gpu: 'Tăng tốc GPU',
     gpuHint:
       'Vẽ bằng WebGL, nhanh hơn khi in output lớn. Nền terminal chuyển sang màu đặc thay cho kính mờ.',
+    rightClickActs: 'Chuột phải sao chép hoặc dán',
+    rightClickActsHint:
+      'Nhấp chuột phải để sao chép phần đã chọn, hoặc dán khi không có gì được chọn, thay vì mở menu. Giữ Ctrl hoặc Alt để mở menu.',
     termSolid: 'Nền đặc',
     termSolidHint:
       'Vẽ terminal trên màu đặc thay cho kính mờ. Luôn bật khi dùng tăng tốc GPU, Hiệu năng → Nền đặc hoặc bảng màu khác Davish.',
@@ -3041,9 +3071,9 @@ const vi = {
     gitAvatars: 'Ảnh tác giả trong Git',
     gitAvatarsHint:
       'Tải ảnh của tác giả commit và tài khoản GitHub của bạn từ GitHub và Gravatar; hai nơi này sẽ thấy tên tài khoản GitHub hoặc mã băm của email. Tắt thì Git chỉ hiện chữ viết tắt và Davish không kết nối tới đó.',
-    accountFeatures: 'Tài khoản davish.app',
+    accountFeatures: 'Đồng bộ giữa các máy',
     accountFeaturesHint:
-      'Đăng nhập, đồng bộ và mọi thứ khác liên lạc với davish.app. Tắt thì Cài đặt không còn thẻ Tài khoản và Davish không liên lạc với davish.app; phiên đăng nhập đã có vẫn nằm trong keychain cho tới khi bạn bật lại hoặc đăng xuất.',
+      'Server, cài đặt và lệnh đã lưu, mã hóa đầu cuối. Khi tắt, Davish không liên lạc với davish.app.',
     lockAfters: { 0: 'Không', 5: '5 phút', 15: '15 phút', 30: '30 phút', 60: '1 giờ' },
     sudoPrompt: 'Nhập mật khẩu sudo trong Davish',
     sudoPromptHint:
@@ -4351,10 +4381,16 @@ const vi = {
     SFTP_ONLY: 'Chỉ SFTP: Davish không chạy lệnh trên server này.',
     SFTP_DIR_NONEMPTY:
       'Chỉ SFTP: không xóa được thư mục còn nội dung. Hãy xóa những gì bên trong trước.',
+    RDP_UNSUPPORTED: 'Máy này chưa mở được Remote Desktop.',
+    RDP_CLIENT_MISSING: 'Không thấy Remote Desktop Connection (mstsc) hoặc FreeRDP (xfreerdp).',
+    RDP_PASSWORD_NEEDED:
+      'Trên Linux, hãy lưu mật khẩu cho server này. Nếu không, FreeRDP sẽ chờ câu trả lời mà Davish không đưa được.',
     CONN_AGENT_SIGN_TIMEOUT:
       'SSH agent không ký đăng nhập kịp thời. Nếu nó hỏi bạn xác nhận dùng khóa (Bitwarden hiện "Confirm SSH key usage"), hãy tìm cửa sổ của nó, bấm đồng ý rồi kết nối lại.',
     CONN_AGENT_SIGN_FAILED:
       'SSH agent không ký đăng nhập: nó từ chối, hoặc đóng kết nối trong lúc chờ bạn xác nhận khóa. Hãy tìm hộp xác nhận của nó (nếu không hiện gì, có thể agent không nhận ra Davish), xem log của chính agent, rồi kết nối lại.',
+    CONN_LOGIN_CHECK_TIMEOUT:
+      'Server yêu cầu bạn hoàn tất đăng nhập qua một link, nhưng sau 5 phút vẫn chưa xong. Hãy kết nối lại và đăng nhập trên trình duyệt.',
     CONN_PROXY_UNCONFIRMED: 'Lệnh proxy chưa được xác nhận.',
     TERM_CLOSED: 'Phiên terminal đã đóng.',
     FS_PERMISSION_DENIED: 'Không có quyền truy cập.',

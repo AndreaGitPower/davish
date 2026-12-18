@@ -1,13 +1,21 @@
-import { onConnStatus, onHostKeyPrompt, type HostKeyPrompt } from '../api/events'
+import {
+  onConnStatus,
+  onHostKeyPrompt,
+  onLoginCheck,
+  type HostKeyPrompt,
+  type LoginCheck,
+} from '../api/events'
 import { type ErrorCode, toUserError } from '../api/errors'
 import { hasRuntime } from '../api/runtime'
 import * as api from '../api/servers'
 import { t } from '../i18n'
 import type { ConnState, Platform, ServerDraft, ServerInfo } from '../api/servers'
 import { displayOrder } from '../shell/groups'
+import { dockPins } from './dock.svelte'
 import { load, save } from './persist'
 import { settings, type StartupView } from './settings.svelte'
 import { shortcuts } from './shortcuts.svelte'
+import { workspaceToOpen } from './workspace'
 
 export type { ConnState, Platform }
 
@@ -85,6 +93,8 @@ class Servers {
   activeId = $state(load('activeServer', { id: '' }).id || (hasRuntime ? '' : 'dangth-vps'))
   /** A host key waiting for the user to accept it. */
   hostKeyPrompt = $state<HostKeyPrompt | null>(null)
+  /** A sign-in the server waits for during login, with its link (#432). */
+  loginCheck = $state<LoginCheck | null>(null)
   /** A proxy command waiting for the user to see it before it runs (ADR 0031). */
   proxyPrompt = $state<{ serverID: string; name: string; command: string; hash: string } | null>(
     null,
@@ -114,14 +124,19 @@ class Servers {
     return this.list.find((s) => s.id === id)?.platform ?? 'unknown'
   }
 
-  /** SSH unless the server was saved as SFTP-only. */
-  protocolOf(id: string): 'ssh' | 'sftp' {
-    return this.list.find((s) => s.id === id)?.protocol === 'sftp' ? 'sftp' : 'ssh'
+  /** SSH unless the server was saved as SFTP-only or Remote Desktop. */
+  protocolOf(id: string): 'ssh' | 'sftp' | 'rdp' {
+    return this.list.find((s) => s.id === id)?.protocol ?? 'ssh'
   }
 
   /** True when the server must not run a command. */
   sftpOnly(id: string): boolean {
     return this.protocolOf(id) === 'sftp'
+  }
+
+  /** True when the server opens in Remote Desktop, not in this desktop. */
+  rdp(id: string): boolean {
+    return this.protocolOf(id) === 'rdp'
   }
 
   /** What the app opened with, once init has read the setting. */
@@ -139,6 +154,8 @@ class Servers {
       s.error = st.error ? toUserError(st.error).code : undefined
       s.errorMessage = st.error?.message
       s.errorDetail = st.detail
+      // The login the sign-in was for has ended, one way or the other.
+      if (this.loginCheck?.serverID === s.id && st.state !== 'connecting') this.loginCheck = null
       // A new host key and a proxy command nobody confirmed have their own
       // dialogs; every other failure opens the error dialog, so the cause can
       // be read and copied.
@@ -150,16 +167,28 @@ class Servers {
     const offPrompt = onHostKeyPrompt((p) => {
       if (!this.#hushed.has(p.serverID)) this.hostKeyPrompt = p
     })
+    // Shown even during Connect all: the login waits for the person, and
+    // nothing else would tell them.
+    const offCheck = onLoginCheck((c) => {
+      this.loginCheck = c
+    })
     await this.reload()
     this.ready = true
-    if (!this.active) this.activeId = this.list[0]?.id ?? ''
+    // Restoring the last server must not start Remote Desktop. An RDP id,
+    // or none, opens the first server that is not RDP.
+    const open = workspaceToOpen(this.list, this.activeId)
+    if (open !== this.activeId) {
+      this.activeId = open
+      save('activeServer', { id: open })
+    }
     // #273, #281: only "last" connects on its own; "all" opens the overview
     // (Desktop does that) and "none" waits for a click.
     this.launchView = settings.settleStartup(this.list.length > 0)
-    if (this.launchView === 'last') void this.ensureConnected(this.activeId)
+    if (this.launchView === 'last' && this.activeId) void this.ensureConnected(this.activeId)
     return () => {
       offStatus()
       offPrompt()
+      offCheck()
     }
   }
 
@@ -168,10 +197,31 @@ class Servers {
   }
 
   select(id: string) {
-    if (!this.list.some((s) => s.id === id)) return
+    const s = this.list.find((x) => x.id === id)
+    if (!s) return
+    // Remote Desktop is not a workspace. The card opens mstsc or FreeRDP.
+    if (s.protocol === 'rdp') {
+      void this.openRDP(id)
+      return
+    }
     this.activeId = id
     save('activeServer', { id })
     void this.ensureConnected(id)
+  }
+
+  /** Starts the system Remote Desktop client. A failure opens the error dialog. */
+  async openRDP(id: string): Promise<void> {
+    try {
+      await api.launchRDP(id)
+    } catch (err) {
+      const u = toUserError(err)
+      const s = this.list.find((x) => x.id === id)
+      if (s) {
+        s.error = u.code
+        s.errorMessage = u.message
+      }
+      this.failureOf = id
+    }
   }
 
   /** `⌘1…⌘9`: by the order the server menu shows, which is folder by folder. */
@@ -183,7 +233,14 @@ class Servers {
   /** Connects a server that is idle or failed; errors land on the server. */
   async ensureConnected(id: string) {
     const s = this.list.find((x) => x.id === id)
-    if (!hasRuntime || !s || (s.state !== 'disconnected' && s.state !== 'failed')) return
+    // Connecting an RDP server over SSH fails, and must not start the client.
+    if (
+      !hasRuntime ||
+      !s ||
+      s.protocol === 'rdp' ||
+      (s.state !== 'disconnected' && s.state !== 'failed')
+    )
+      return
     s.error = s.errorMessage = s.errorDetail = undefined
     try {
       await api.connect(id)
@@ -262,8 +319,18 @@ class Servers {
   async remove(id: string) {
     await api.deleteServer(id)
     shortcuts.forgetServer(id)
+    dockPins.forgetServer(id)
     await this.reload()
-    if (this.activeId === id) this.select(this.list[0]?.id ?? '')
+    // select() on an RDP server starts the client. Deleting the open
+    // server must not do that, including when the first one left is RDP.
+    if (this.activeId === id) {
+      const next = workspaceToOpen(this.list, '')
+      if (next) this.select(next)
+      else {
+        this.activeId = ''
+        save('activeServer', { id: '' })
+      }
+    }
   }
 
   async reorder(ids: string[]) {
@@ -302,6 +369,13 @@ class Servers {
 
   rejectHostKey() {
     this.hostKeyPrompt = null
+  }
+
+  /** Gives up on the sign-in the server waits for, and on that login. */
+  async cancelLoginCheck() {
+    const c = this.loginCheck
+    this.loginCheck = null
+    if (c) await this.disconnect(c.serverID)
   }
 
   /** Shows the command a server would run on this computer and asks first. */

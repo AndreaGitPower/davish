@@ -1902,6 +1902,8 @@ const de = {
       switch: 'Dorthin wechseln',
       here: 'Dieser Server',
       sftpOnly: 'SFTP',
+      rdp: 'RDP',
+      openRDP: 'Öffnen',
       hint: 'Messwerte werden nur gesammelt, solange dieses Fenster offen ist. Warnungen kommen über die Benachrichtigungen.',
     },
     map: {
@@ -2111,6 +2113,14 @@ const de = {
     protocolSSHHint: 'Terminal, Dienste, Docker und die anderen Apps.',
     protocolSFTP: 'Nur SFTP',
     protocolSFTPHint: 'Nur Dateien, ohne Shell. Für Konten, die nur SFTP erlauben.',
+    protocolRDP: 'RDP',
+    protocolRDPHint: 'Öffnet den Remotedesktop dieses Computers. Davish startet keine Shell.',
+    domain: 'Domäne',
+    domainHint: 'Optional. Kein Passwort.',
+    passwordWindows:
+      'Unter Windows bleibt es auch in der Anmeldeinformationsverwaltung, außerhalb der Sperre von Davish.',
+    passwordLinux:
+      'Unter Linux ein Passwort speichern. FreeRDP kann hier nicht danach fragen. Das erste Zertifikat wird gemerkt; ein später anderes wird abgelehnt.',
     name: 'Anzeigename',
     namePlaceholder: 'z. B. my-vps',
     host: 'Host',
@@ -2181,6 +2191,15 @@ const de = {
     reconnect: 'Neu verbinden',
     details: 'Details',
   },
+  loginCheck: {
+    title: 'Anmeldung abschließen',
+    body: (name: string, host: string) =>
+      `${name} (${host}) verlangt, dass du die Anmeldung abschließt, bevor Davish hinein darf. Öffne den Link, melde dich an, und Davish verbindet sich von selbst. Es wartet bis zu 5 Minuten.`,
+    hint: 'Der Link kommt vom Server. Prüfe vor der Anmeldung, wohin er führt.',
+    waiting: 'Warte, bis du die Anmeldung im Browser abgeschlossen hast…',
+    open: 'Link öffnen',
+    cancel: 'Abbrechen',
+  },
   hostKey: {
     title: 'Neuen Server bestätigen',
     body: (host: string) =>
@@ -2246,7 +2265,12 @@ const de = {
     label: 'Dock',
     open: 'Öffnen',
     show: 'Anzeigen',
-    keep: 'Im Dock behalten',
+    keepAll: 'Auf allen Servern im Dock behalten',
+    keepOnlyOn: (server: string) => `Nur auf ${server} im Dock behalten`,
+    keepOn: (server: string) => `Auf ${server} im Dock behalten`,
+    removeAll: 'Auf allen Servern aus dem Dock entfernen',
+    removeOnlyFrom: (server: string) => `Nur auf ${server} aus dem Dock entfernen`,
+    remove: 'Aus dem Dock entfernen',
     close: 'Schließen',
   },
   launchpad: {
@@ -2255,8 +2279,10 @@ const de = {
     none: 'Keine passenden Apps.',
     pin: (app: string) => `${app} im Dock ablegen`,
     unpin: (app: string) => `${app} aus dem Dock entfernen`,
+    unpinHere: (app: string, server: string) => `${app} auf ${server} aus dem Dock entfernen`,
     unavailable: (os: string) => `Auf ${os}-Servern noch nicht verfügbar`,
     unavailableSFTP: 'Nur SFTP: diese App braucht eine Shell',
+    unavailableRDP: 'Remotedesktop öffnet außerhalb von Davish',
     hint: '←→↑↓ auswählen · Enter öffnen · Esc schließen',
     all: 'Alle',
     recent: 'Zuletzt verwendet',
@@ -2270,7 +2296,8 @@ const de = {
       system: 'System',
     },
     resetDock: 'Standard-Dock wiederherstellen',
-    resetConfirm: 'Zum Wiederherstellen erneut klicken',
+    resetAll: 'Auf allen Servern',
+    resetOn: (server: string) => `Nur auf ${server}`,
   },
   deploys: {
     doneTitle: (repo: string, server: string) => `${repo} auf ${server} bereitgestellt`,
@@ -2658,7 +2685,7 @@ const de = {
     title: 'davish.app-Konto',
     beta: 'Beta',
     intro:
-      'Verbinde diesen Computer mit deinem davish.app-Konto. Das Ende-zu-Ende-verschlüsselte Synchronisieren von Servern, Einstellungen und gespeicherten Befehlen folgt in späteren Schritten der Beta. Ohne Konto funktioniert Davish wie bisher und nichts verlässt diesen Computer.',
+      'Verbinde diesen Computer mit deinem davish.app-Konto, um Server, Einstellungen und gespeicherte Befehle Ende-zu-Ende-verschlüsselt zu synchronisieren. Ohne Konto funktioniert Davish wie bisher und nichts verlässt diesen Computer.',
     signIn: 'Anmelden',
     create: 'Konto erstellen',
     waiting: 'Bestätige diesen Code auf davish.app',
@@ -3113,6 +3140,9 @@ const de = {
     gpu: 'GPU-Beschleunigung',
     gpuHint:
       'Zeichnet mit WebGL, schneller bei großen Ausgaben. Der Terminal-Hintergrund wird deckend statt Milchglas.',
+    rightClickActs: 'Rechtsklick kopiert oder fügt ein',
+    rightClickActsHint:
+      'Ein Rechtsklick kopiert die Auswahl oder fügt ein, wenn nichts ausgewählt ist, statt das Menü zu öffnen. Strg oder Alt öffnet das Menü.',
     termSolid: 'Deckender Hintergrund',
     termSolidHint:
       'Zeichnet das Terminal auf einer deckenden Farbe statt auf Milchglas. Immer aktiv bei GPU-Beschleunigung, Leistung → Deckende Flächen oder einem anderen Farbschema als Davish.',
@@ -3162,9 +3192,9 @@ const de = {
     gitAvatars: 'Bilder der Git-Autoren',
     gitAvatarsHint:
       'Lädt die Bilder der Commit-Autoren und deines GitHub-Kontos von GitHub und Gravatar, die dabei den GitHub-Namen oder einen Hash der E-Mail-Adresse sehen. Aus zeigt Git Initialen, und Davish kontaktiert sie nicht.',
-    accountFeatures: 'davish.app-Konto',
+    accountFeatures: 'Zwischen Computern synchronisieren',
     accountFeaturesHint:
-      'Anmeldung, Synchronisierung und alles andere, was mit davish.app spricht. Aus zeigt Einstellungen keine Konto-Karte und Davish kontaktiert davish.app nicht; eine bestehende Anmeldung bleibt im Schlüsselbund, bis du es wieder einschaltest oder dich abmeldest.',
+      'Server, Einstellungen und gespeicherte Befehle, Ende-zu-Ende-verschlüsselt. Aus, kontaktiert Davish davish.app nicht.',
     lockAfters: { 0: 'Nie', 5: '5 min', 15: '15 min', 30: '30 min', 60: '1 Stunde' },
     sudoPrompt: 'sudo-Passwörter in Davish eingeben',
     sudoPromptHint:
@@ -4526,10 +4556,17 @@ const de = {
     SFTP_ONLY: 'Nur SFTP: Davish führt auf diesem Server keine Befehle aus.',
     SFTP_DIR_NONEMPTY:
       'Nur SFTP: ein Ordner mit Inhalt kann nicht gelöscht werden. Lösche zuerst den Inhalt.',
+    RDP_UNSUPPORTED: 'Dieser Computer öffnet Remotedesktop noch nicht.',
+    RDP_CLIENT_MISSING:
+      'Remotedesktopverbindung (mstsc) oder FreeRDP (xfreerdp) wurde nicht gefunden.',
+    RDP_PASSWORD_NEEDED:
+      'Unter Linux ein Passwort für diesen Server speichern. Sonst wartet FreeRDP auf eine Antwort, die Davish nicht geben kann.',
     CONN_AGENT_SIGN_TIMEOUT:
       'Der SSH-Agent hat die Anmeldung nicht rechtzeitig signiert. Fragt er, ob der Schlüssel verwendet werden darf (Bitwarden zeigt „Confirm SSH key usage“), such sein Fenster, bestätige und verbinde dich erneut.',
     CONN_AGENT_SIGN_FAILED:
       'Der SSH-Agent hat die Anmeldung nicht signiert: Er hat sie abgelehnt oder die Verbindung geschlossen, während er auf deine Bestätigung des Schlüssels wartete. Such seine Bestätigungsabfrage (erscheint keine, erkennt der Agent Davish möglicherweise nicht), sieh im eigenen Log des Agenten nach und verbinde dich erneut.',
+    CONN_LOGIN_CHECK_TIMEOUT:
+      'Der Server hat verlangt, die Anmeldung über einen Link abzuschließen, und sie wurde nicht innerhalb von 5 Minuten abgeschlossen. Verbinde dich erneut und schließe sie im Browser ab.',
     CONN_PROXY_UNCONFIRMED: 'Der Proxy-Befehl wurde noch nicht bestätigt.',
     TERM_CLOSED: 'Die Terminal-Sitzung ist geschlossen.',
     FS_PERMISSION_DENIED: 'Zugriff verweigert.',
